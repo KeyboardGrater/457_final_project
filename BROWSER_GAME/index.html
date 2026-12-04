@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html>
 <head>
@@ -37,33 +36,33 @@
         uniform mat4 uModel;
         uniform mat4 uViewProjection;
 
-        //FOR LIGHTING/COLORING
-        uniform bool uUseLighting;
+        //for textureMapping
+        in vec2 aTexCoord;
+        out vec2 vTexCoord;
+        out vec3 vHighlight;
 
+        //for coloring and lighting
         uniform mat3 uNormalMatrix;
         uniform vec4 uColor;
         uniform vec3 uLightPosition;
         uniform vec3 uLightColor;
-
-        //for spotlight/cone light
+        uniform float uAmbient;
+        uniform bool uUseLighting;
         uniform vec3 uLightDirection;
         uniform float uInnerCutoff;
         uniform float uOuterCutoff;
 
-        //for ambient lighting
-        uniform float uAmbient;
-        uniform float uKa;
-
-        //for specular lighting
+        //for 
         uniform vec3 uViewDirection;
         uniform float uShininess;
         uniform float uSpecularStrength;
 
         out vec4 vColor;
-        //END LIGHTING/COLORING
 
         void main()
         {
+            vTexCoord = aTexCoord;
+            vHighlight = vec3(0.0);
             vec4 worldPosition = uModel * aPosition;
 
             gl_Position = uViewProjection * worldPosition;
@@ -93,27 +92,44 @@
                     alignment
                 );
 
-                vec3 lighting = vec3(uAmbient) + spotlight * diffuse * uLightColor;
+                vec3 lighting = vec3(uAmbient)
+                    + spotlight * diffuse * uLightColor;
 
                 vec3 highlight = spotlight * specular * uSpecularStrength * uLightColor;
 
-                vColor = vec4(uColor.rgb * lighting + highlight, uColor.a);
+                vColor = vec4(uColor.rgb * lighting, uColor.a);
+                vHighlight = highlight;
             } else {
                 vColor = uColor;
             }
         }
     </script>
-
     <script id="fragment-shader" type="x-shader/x-fragment">
         #version 300 es
         precision mediump float;
 
         in vec4 vColor;
+        in vec2 vTexCoord;
+        in vec3 vHighlight;
+
+        uniform sampler2D uTexture;
+        uniform bool uUseTexture;
+
         out vec4 fColor;
 
         void main()
         {
-            fColor = vColor;
+            vec4 surfaceColor = vColor;
+
+            if (uUseTexture) {
+                vec4 texColor = texture(uTexture, vTexCoord);
+                surfaceColor *= texColor;
+            }
+
+            fColor = vec4(
+                surfaceColor.rgb + vHighlight,
+                surfaceColor.a
+            );
         }
     </script>
 
