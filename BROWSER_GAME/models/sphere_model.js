@@ -1,64 +1,45 @@
 "use strict";
 
 export const sphere_vertices = [];
-export const sphere_normals = [];
 
-const depth = 3;
+const segments = 32;     // Divisions around the sphere
+const heightSteps = 16;  // Divisions from top to bottom
 const radius = 0.5;
 
-const top    = vec3(0, radius, 0);
-const bottom = vec3(0, -radius, 0);
-const front  = vec3(0, 0, radius);
-const back   = vec3(0, 0, -radius);
-const left   = vec3(-radius, 0, 0);
-const right  = vec3(radius, 0, 0);
+for (let i = 0; i < heightSteps; i++) {
+    const latitude0 = (i / heightSteps) * Math.PI;
+    const latitude1 = ((i + 1) / heightSteps) * Math.PI;
 
-// Eight starting triangles, facing outward.
-divideTriangle(top, front, right, depth);
-divideTriangle(top, right, back, depth);
-divideTriangle(top, back, left, depth);
-divideTriangle(top, left, front, depth);
+    for (let j = 0; j <= segments; j++) {
+        // Repeat the starting angle exactly to close the seam.
+        const angle = j == segments ? 0 : (j / segments) * 2 * Math.PI;
 
-divideTriangle(bottom, right, front, depth);
-divideTriangle(bottom, back, right, depth);
-divideTriangle(bottom, left, back, depth);
-divideTriangle(bottom, front, left, depth);
+        const a = spherePoint(angle, latitude1);
+        const b = spherePoint(angle, latitude0);
 
-function divideTriangle(a, b, c, depth) {
-    if (depth === 0) {
-        sphere_vertices.push(a, b, c);
+        // Join this band to the previous one with zero-area triangles.
+        if (i > 0 && j == 0) sphere_vertices.push(sphere_vertices[sphere_vertices.length - 1], a);
 
-        // On a sphere, smooth normals point outward from its center.
-        sphere_normals.push(
-            vec3(a[0] / radius, a[1] / radius, a[2] / radius),
-            vec3(b[0] / radius, b[1] / radius, b[2] / radius),
-            vec3(c[0] / radius, c[1] / radius, c[2] / radius)
-        );
+        // Lower point, then upper point: faces point outward.
+        sphere_vertices.push(a, b);
+    }
+}
 
-        return;
+function spherePoint(angle, latitude) {
+    // Exact pole positions.
+    if (latitude == 0) {
+        return vec3(0, radius, 0);
     }
 
-    const ab = sphereMidpoint(a, b);
-    const bc = sphereMidpoint(b, c);
-    const ca = sphereMidpoint(c, a);
+    if (latitude == Math.PI) {
+        return vec3(0, -radius, 0);
+    }
 
-    divideTriangle(a, ab, ca, depth - 1);
-    divideTriangle(ab, b, bc, depth - 1);
-    divideTriangle(ca, bc, c, depth - 1);
-    divideTriangle(ab, bc, ca, depth - 1);
-}
-
-function sphereMidpoint(a, b) {
-    const x = (a[0] + b[0]) / 2;
-    const y = (a[1] + b[1]) / 2;
-    const z = (a[2] + b[2]) / 2;
-
-    const length = Math.sqrt(x * x + y * y + z * z);
-
-    // Move the midpoint onto the sphere's surface.
     return vec3(
-        radius * x / length,
-        radius * y / length,
-        radius * z / length
+        radius * Math.sin(latitude) * Math.cos(angle),
+        radius * Math.cos(latitude),
+        radius * Math.sin(latitude) * Math.sin(angle)
     );
 }
+
+spherePoint = null;
