@@ -8,9 +8,9 @@ export class ConeLight {
 
         this.direction = vec3(0, -1, 0);
         this.innerAngle = 10; // Full brightness within this angle
-        this.outerAngle = 15; // Fade to zero at this angle
+        this.outerAngle = 20; // Fade to zero at this angle
 
-        this.lightOffset = vec3(0.5,5,3);
+        this.lightOffset = vec3(0,5,0);
     }
 
     follow(object){
