@@ -3,11 +3,44 @@
 import {Floor_Planks} from "./entities/floor_planks.js";
 import {FuseBox} from "./entities/fuse_box.js";
 
+const STATUS_OF_TILE = Object.freeze({
+    entrance: "entrance",
+    exit: "exit",
+    fuseBox: "fuse box",
+    key: "key",
+    pathway: "pathway",
+    hole: "hole",
+    furniture: "furniture",
+    unused: "unused",
+});
+
+const EMPTY_TILE_STATUSES = new Set([
+    STATUS_OF_TILE.unused,
+    STATUS_OF_TILE.hole
+]);
+
+const FLOOR_TILE_STATUSES = new Set([
+    STATUS_OF_TILE.pathway,
+    STATUS_OF_TILE.entrance,
+    STATUS_OF_TILE.exit,
+    STATUS_OF_TILE.fuseBox,
+    STATUS_OF_TILE.key
+]);
+
+const OBJECT_TILE_STATUSES = new Set([
+    STATUS_OF_TILE.entrance,
+    STATUS_OF_TILE.exit,
+    STATUS_OF_TILE.fuseBox,
+    STATUS_OF_TILE.key
+]);
+
 export class Room {
     constructor(player, entrance={x:7, z:0}) {
         const size = 23;
         this.size = size;
-        this.objectGrid = Array.from({length:size},() => Array(size).fill(9));
+        this.objectGrid = Array.from({length:size},() =>
+            Array(size).fill(STATUS_OF_TILE.unused)
+        );
         this.player = player;
 
 
@@ -30,12 +63,12 @@ export class Room {
 
     //PROCEDURAL GENERATION
     generateRoom(){            
-        this.generateEntrance();  // 1 is enterance
-        this.generateExit();      // 2 is exit
-        this.generateFuseBoxes(); // 3 is fuse box
-        this.generateKey();       // 4 is key
+        this.generateEntrance();
+        this.generateExit();
+        this.generateFuseBoxes();
+        this.generateKey();
 
-        this.generatePath();      // 0 means the spot remains clear(required path)
+        this.generatePath();
         this.generateLoop();
         this.generateFalseBranches();
         this.fillHoles();
@@ -74,8 +107,8 @@ export class Room {
         this.player.moveRemaining = 0;
         this.player.moveDirection = vec3(0, 0, 0);
 
-        this.objectGrid[x][z] = 1;
-        this.objectGrid[frontX][frontZ] = 0;
+        this.objectGrid[x][z] = STATUS_OF_TILE.entrance;
+        this.objectGrid[frontX][frontZ] = STATUS_OF_TILE.pathway;
     }
     generateExit() {
         const walls = [0, 1, 2, 3];
@@ -121,8 +154,8 @@ export class Room {
 
         this.exit = {x: x, z: z};
 
-        this.objectGrid[x][z] = 2;
-        this.objectGrid[frontX][frontZ] = 0;
+        this.objectGrid[x][z] = STATUS_OF_TILE.exit;
+        this.objectGrid[frontX][frontZ] = STATUS_OF_TILE.pathway;
     }
     generateFuseBoxes() {
         this.fuseBoxes = [];
@@ -180,8 +213,8 @@ export class Room {
 
             this.fuseBoxes.push(new FuseBox(x, z, rotation));
 
-            this.objectGrid[x][z] = 3;           // Fuse box
-            this.objectGrid[frontX][frontZ] = 0; // Reserved access
+            this.objectGrid[x][z] = STATUS_OF_TILE.fuseBox;
+            this.objectGrid[frontX][frontZ] = STATUS_OF_TILE.pathway;
         }
     }
     generateKey() {
@@ -196,7 +229,7 @@ export class Room {
                     Math.abs(x - this.entrance.x) +
                     Math.abs(z - this.entrance.z);
 
-                if ((type === 9 || type === 999) &&
+                if (EMPTY_TILE_STATUSES.has(type) &&
                     distance >= minDistance) {
                     available.push({x: x, z: z});
                 }
@@ -211,7 +244,7 @@ export class Room {
         const index = Math.floor(Math.random() * available.length);
         this.key = available[index];
 
-        this.objectGrid[this.key.x][this.key.z] = 4;
+        this.objectGrid[this.key.x][this.key.z] = STATUS_OF_TILE.key;
     }
     generatePath() {
         const last = this.size - 1;
@@ -262,8 +295,8 @@ export class Room {
                 const type = this.objectGrid[x][z];
 
                 // Preserve important object markers.
-                if (type !== 1 && type !== 2 && type !== 3 && type !== 4) {
-                    this.objectGrid[x][z] = 0;
+                if (!OBJECT_TILE_STATUSES.has(type)) {
+                    this.objectGrid[x][z] = STATUS_OF_TILE.pathway;
                 }
 
                 if (recordMainPath) {
@@ -315,7 +348,7 @@ export class Room {
             for (let z = 0; z < this.size; z++) {
                 const type = this.objectGrid[x][z];
 
-                if (type !== 1 && type !== 2 && type !== 3 && type != 4) {
+                if (!OBJECT_TILE_STATUSES.has(type)) {
                     continue;
                 }
 
@@ -368,12 +401,13 @@ export class Room {
 
         const isPath = (x, z) => {
             const type = this.objectGrid[x][z];
-            return type === 0 || type === 4;
+            return type === STATUS_OF_TILE.pathway ||
+                type === STATUS_OF_TILE.key;
         };
 
         const isUnused = (x, z) => {
             const type = this.objectGrid[x][z];
-            return type === 9 || type === 999;
+            return EMPTY_TILE_STATUSES.has(type);
         };
 
         const makeGrid = () =>
@@ -503,7 +537,7 @@ export class Room {
         // Draw only the new connecting path.
         for (const tile of bestConnection) {
             if (isUnused(tile.x, tile.z)) {
-                this.objectGrid[tile.x][tile.z] = 0;
+                this.objectGrid[tile.x][tile.z] = STATUS_OF_TILE.pathway;
             }
         }
 
@@ -523,7 +557,7 @@ export class Room {
 
         const isFloor = (x, z) => {
             const type = this.objectGrid[x][z];
-            return type >= 0 && type <= 4;
+            return FLOOR_TILE_STATUSES.has(type);
         };
 
         // Require at least 18 unused tiles in the surrounding 5x5 area.
@@ -545,7 +579,7 @@ export class Room {
 
                         const type = this.objectGrid[nx][nz];
 
-                        if (type === 9 || type === 999) {
+                        if (EMPTY_TILE_STATUSES.has(type)) {
                             openSpace[x][z]++;
                         }
                     }
@@ -558,7 +592,7 @@ export class Room {
 
         for (let x = 1; x < this.size - 1; x++) {
             for (let z = 1; z < this.size - 1; z++) {
-                if (this.objectGrid[x][z] === 0) {
+                if (this.objectGrid[x][z] === STATUS_OF_TILE.pathway) {
                     starts.push({x, z});
                 }
             }
@@ -587,7 +621,7 @@ export class Room {
 
                     const type = this.objectGrid[x][z];
 
-                    if (type !== 9 && type !== 999) continue;
+                    if (!EMPTY_TILE_STATUSES.has(type)) continue;
                     if (openSpace[x][z] < minOpenSpace) continue;
 
                     // Only the previous tile may touch the new tile.
@@ -610,7 +644,7 @@ export class Room {
                     Math.floor(Math.random() * choices.length)
                 ];
 
-                this.objectGrid[next.x][next.z] = 0;
+                this.objectGrid[next.x][next.z] = STATUS_OF_TILE.pathway;
                 branch.push(next);
                 current = next;
             }
@@ -633,10 +667,13 @@ export class Room {
             for (let z = 0; z < this.size; z++) {
                 const type = this.objectGrid[x][z];
 
-                if (type !== 9 && type !== 999) continue;
+                if (!EMPTY_TILE_STATUSES.has(type)) continue;
 
                 if (Math.random() <  percentFilled) {
-                    this.objectGrid[x][z] = 0;
+                    this.objectGrid[x][z] = STATUS_OF_TILE.pathway;
+                }
+                else {
+                    this.objectGrid[x][z] = STATUS_OF_TILE.hole;
                 }
             }
         }
@@ -655,7 +692,7 @@ export class Room {
 
         const isFloor = (x, z) => {
             const type = this.objectGrid[x][z];
-            return type >= 0 && type <= 4;
+            return FLOOR_TILE_STATUSES.has(type);
         };
 
         const makeVisited = () =>
@@ -733,7 +770,7 @@ export class Room {
                     const type = this.objectGrid[x][z];
 
                     // Cross holes, but leave other tile types untouched.
-                    if (!isFloor(x, z) && type !== 9 && type !== 999) {
+                    if (!isFloor(x, z) && !EMPTY_TILE_STATUSES.has(type)) {
                         continue;
                     }
 
@@ -757,7 +794,7 @@ export class Room {
 
             while (tile !== null) {
                 if (!isFloor(tile.x, tile.z)) {
-                    this.objectGrid[tile.x][tile.z] = 0;
+                    this.objectGrid[tile.x][tile.z] = STATUS_OF_TILE.pathway;
                 }
 
                 tile = parent[tile.x][tile.z];
@@ -770,7 +807,7 @@ export class Room {
 
     //helper functions
     isOpen(x,z){
-        return (this.objectGrid[x][z] == 0);
+        return this.objectGrid[x][z] === STATUS_OF_TILE.pathway;
     }
 
     //rendering functions
@@ -785,7 +822,7 @@ export class Room {
             }
 
             const type = this.objectGrid[x][z];
-            return type >= 0 && type <= 4;
+            return FLOOR_TILE_STATUSES.has(type);
         };
 
         for (let x = 0; x < this.size; x++) {
