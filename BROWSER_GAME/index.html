@@ -40,6 +40,8 @@
         in vec2 aTexCoord;
         out vec2 vTexCoord;
         out vec3 vHighlight;
+        uniform vec2 uUVScale;
+        uniform vec2 uUVOffset;
 
         //for coloring and lighting
         uniform mat3 uNormalMatrix;
@@ -61,7 +63,7 @@
 
         void main()
         {
-            vTexCoord = aTexCoord;
+            vTexCoord = aTexCoord * uUVScale + uUVOffset;
             vHighlight = vec3(0.0);
             vec4 worldPosition = uModel * aPosition;
 
