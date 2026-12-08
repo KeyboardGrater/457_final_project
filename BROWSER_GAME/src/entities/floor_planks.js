@@ -22,9 +22,11 @@ export class Floor_Planks {
     //render this entity.
     render(renderer, exposedX=false, exposedZ=false) {
         const modelMatrix = this.buildModelMatrix();
-        const depth = 0.08;
+        const depth = 0.14;
 
         // Horizontal top surface.
+        const textureSize = 1;
+
         renderer.drawSquare(
             modelMatrix,
             this.color,
@@ -33,7 +35,12 @@ export class Floor_Planks {
             0.02,
             false,
             vec4(1, 1, 1, 1),
-            renderer.textures.wood
+            renderer.textures.wood,
+            vec2(1 / textureSize, 1 / textureSize),
+            vec2(
+                this.position[0] / textureSize,
+                -this.position[2] / textureSize
+            )
         );
 
         // Vertical side facing +x.

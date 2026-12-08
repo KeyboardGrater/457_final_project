@@ -2,6 +2,7 @@
 
 import {Floor_Planks} from "./entities/floor_planks.js";
 import {FuseBox} from "./entities/fuse_box.js";
+import {Floor_Edge} from "./entities/floor_edge.js";
 
 const STATUS_OF_TILE = Object.freeze({
     entrance: "entrance",
@@ -47,6 +48,7 @@ export class Room {
         this.fuseBoxes = [];
         this.entrance = {x: entrance.x, z: entrance.z};
         this.exit = null;
+        this.floorEdges = [];
         
         //INIT THE FLOOR AND WALLS, ETC.
         //init just the floor planks
@@ -59,6 +61,7 @@ export class Room {
         //END FLOOR AND WALLS
 
         this.generateRoom();
+        this.generateFloorEdges();
     }
 
     //PROCEDURAL GENERATION
@@ -809,10 +812,105 @@ export class Room {
     isOpen(x,z){
         return this.objectGrid[x][z] === STATUS_OF_TILE.pathway;
     }
+    generateFloorEdges() {
+        this.floorEdgesDirty = true;
+        this.floorEdges = [];
+
+        const last = this.size - 1;
+
+        const directions = [
+            {dx: 1, dz: 0},
+            {dx: -1, dz: 0},
+            {dx: 0, dz: 1},
+            {dx: 0, dz: -1}
+        ];
+
+        for (let x = 0; x < this.size; x++) {
+            for (let z = 0; z < this.size; z++) {
+                const type = this.objectGrid[x][z];
+
+                // Missing boundary tiles get wood coming FROM the wall.
+                if (EMPTY_TILE_STATUSES.has(type)) {
+                    if (x === 0) {
+                        this.floorEdges.push(
+                            new Floor_Edge(-1, z, 1, 0)
+                        );
+                    }
+
+                    if (x === last) {
+                        this.floorEdges.push(
+                            new Floor_Edge(this.size, z, -1, 0)
+                        );
+                    }
+
+                    if (z === 0) {
+                        this.floorEdges.push(
+                            new Floor_Edge(x, -1, 0, 1)
+                        );
+                    }
+
+                    if (z === last) {
+                        this.floorEdges.push(
+                            new Floor_Edge(x, this.size, 0, -1)
+                        );
+                    }
+
+                    continue;
+                }
+
+                if (!FLOOR_TILE_STATUSES.has(type)) {
+                    continue;
+                }
+
+                // Existing floor gets broken edges beside interior holes.
+                for (const direction of directions) {
+                    const nx = x + direction.dx;
+                    const nz = z + direction.dz;
+
+                    // Do not extend floor tiles toward the outside walls.
+                    if (nx < 0 || nx >= this.size ||
+                        nz < 0 || nz >= this.size) {
+                        continue;
+                    }
+
+                    if (EMPTY_TILE_STATUSES.has(this.objectGrid[nx][nz])) {
+                        this.floorEdges.push(
+                            new Floor_Edge(
+                                x,
+                                z,
+                                direction.dx,
+                                direction.dz
+                            )
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     //rendering functions
-    render(renderer){
+    render(renderer) {
+        // Upload once, or rebuild if the room's edges changed.
+        if (this.floorEdgesDirty) {
+            if (this.floorEdgeMesh) {
+                renderer.gl.deleteBuffer(this.floorEdgeMesh.buffer);
+            }
+
+            this.floorEdgeMesh = renderer.createFloorEdgeMesh(
+                this.floorEdges
+            );
+
+            this.floorEdgesDirty = false;
+        }
+
+        this.renderCrawlspace(renderer);
         this.renderFloorPlanks(renderer);
+
+        if (this.floorEdgeMesh) {
+            renderer.drawFloorEdgeMesh(this.floorEdgeMesh);
+        }
+
+        this.renderWalls(renderer);
     }
     renderFloorPlanks(renderer) {
         const hasFloor = (x, z) => {
@@ -828,13 +926,61 @@ export class Room {
         for (let x = 0; x < this.size; x++) {
             for (let z = 0; z < this.size; z++) {
                 if (!hasFloor(x, z)) continue;
-
-                this.floor[x][z].render(
-                    renderer,
-                    !hasFloor(x + 1, z),
-                    !hasFloor(x, z + 1)
-                );
+                this.floor[x][z].render(renderer);
             }
         }
+    }
+    renderWalls(renderer) {
+        const top = 20;
+        const bottom = -1.2; // Same height as the crawlspace floor.
+        const height = top - bottom;
+        const centerY = (top + bottom) / 2;
+        const center = (this.size - 1) / 2;
+        const gap = 0;
+        const min = -0.5 - gap;
+        const max = this.size - 0.5 + gap;
+        const wallLength = this.size + 2 * gap;
+        const textureSize = 4;
+        const color = vec4(1, 1, 1, 1);
+
+        // width and depth refer to the square before rotation.
+        const drawWall = (x, z, rotation, width, depth) => {
+            let wallMatrix = translate(x, centerY, z);
+            wallMatrix = mult(wallMatrix, rotation);
+            wallMatrix = mult(wallMatrix, scale(width, 1, depth));
+
+            renderer.drawSquare(
+                wallMatrix,
+                color,
+                true,
+                8,
+                0.01,
+                false,
+                vec4(1, 1, 1, 1),
+                renderer.textures.wall,
+                vec2(width / textureSize, depth / textureSize)
+            );
+        };
+
+        drawWall(center, min, rotateX(90), wallLength, height);
+        drawWall(center, max, rotateX(-90), wallLength, height);
+        drawWall(min, center, rotateZ(-90), height, wallLength);
+        drawWall(max, center, rotateZ(90), height, wallLength);
+    }
+    renderCrawlspace(renderer) {
+        const center = (this.size - 1) / 2;
+
+        // A dark surface beneath the broken floor.
+        let modelMatrix = translate(center, -1.2, center);
+        modelMatrix = mult(
+            modelMatrix,
+            scale(this.size + 0.2, 1, this.size + 0.2)
+        );
+
+        renderer.drawSquare(
+            modelMatrix,
+            vec4(0.09, 0.07, 0.05, 1),
+            false
+        );
     }
 }

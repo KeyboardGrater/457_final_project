@@ -73,15 +73,17 @@ export class Player {
         const playerMatrix = this.buildModelMatrix();
 
         // Body: y = 0 to 1.5
+        // Body: bottom at 0, top at 1.5.
         let bodyMatrix = mult(playerMatrix, translate(0, 0.75, 0));
-        bodyMatrix = mult(bodyMatrix, scale(0.8, 1.3, 0.8));
+        bodyMatrix = mult(bodyMatrix, scale(0.8, 1.5, 0.8));
         renderer.drawCylinder(
             bodyMatrix, vec4(0.83, 0.58, 0.08, 1), true, 16, 0.1
         );
 
         // Rounded shoulders: y = 1.5 to 1.8
+        // Shoulders: match the body's width and overlap slightly.
         let shoulderMatrix = mult(playerMatrix, translate(0, 1.5, 0));
-        shoulderMatrix = mult(shoulderMatrix, scale(0.7, 0.6, 0.7));
+        shoulderMatrix = mult(shoulderMatrix, scale(0.8, 0.64, 0.8));
         renderer.drawSphere(
             shoulderMatrix, vec4(0.83, 0.58, 0.08, 1), true, 16, 0.1, "top"
         );

@@ -2,11 +2,11 @@
 
 export class Camera {
     constructor() {
-        this.offset = vec3(0.2,0.8,1);
+        this.offset = vec3(0.3,1,1.3);
         this.up = vec3(0,1,0);
 
-        this.viewHeight = 7;  //smaller viewheight will make it more zoomed in
-        this.near = -5;   // near to -5 so the entire scene isnt cut off
+        this.viewHeight = 6;  //smaller viewheight will make it more zoomed in
+        this.near = -100;   // near to -5 so the entire scene isnt cut off
         this.far = 200;   
 
         this.viewProjectionMatrix = mat4();

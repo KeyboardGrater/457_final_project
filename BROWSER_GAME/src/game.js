@@ -12,7 +12,7 @@ export class Game {
         this.renderer = renderer;
         this.camera = camera;
         this.input = input;
-        this.ambient = 0.01;
+        this.ambient = 1;
 
         this.player = new Player(); //create new player
 
