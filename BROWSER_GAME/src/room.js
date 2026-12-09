@@ -42,16 +42,17 @@ export class Room {
         this.objectGrid = Array.from({length:size},() =>
             Array(size).fill(STATUS_OF_TILE.unused)
         );
-        this.player = player;
 
+        //ROOM OBJECTS
+        this.player = player;
 
         this.fuseBoxes = [];
         this.entrance = {x: entrance.x, z: entrance.z};
         this.exit = null;
         this.floorEdges = [];
+        //END ROOM OBJECTS
         
-        //INIT THE FLOOR AND WALLS, ETC.
-        //init just the floor planks
+        //FLOOR AND WALLS
         this.floor = Array.from({length:size},() => Array(size).fill(0));
         for (let x = 0; x < size; x++) {
             for (let z = 0; z < size; z++) {
@@ -665,7 +666,7 @@ export class Room {
 
         return created;
     }
-    fillHoles(percentFilled=0.5) {
+    fillHoles(percentFilled=0.7) {
         for (let x = 0; x < this.size; x++) {
             for (let z = 0; z < this.size; z++) {
                 const type = this.objectGrid[x][z];
@@ -902,8 +903,6 @@ export class Room {
 
             this.floorEdgesDirty = false;
         }
-
-        this.renderCrawlspace(renderer);
         this.renderFloorPlanks(renderer);
 
         if (this.floorEdgeMesh) {
@@ -911,6 +910,8 @@ export class Room {
         }
 
         this.renderWalls(renderer);
+        this.renderOutsideWalls(renderer);
+        this.drawBaseboards(renderer);
     }
     renderFloorPlanks(renderer) {
         const hasFloor = (x, z) => {
@@ -932,7 +933,7 @@ export class Room {
     }
     renderWalls(renderer) {
         const top = 20;
-        const bottom = -1.2; // Same height as the crawlspace floor.
+        const bottom = -5; // Same height as the crawlspace floor.
         const height = top - bottom;
         const centerY = (top + bottom) / 2;
         const center = (this.size - 1) / 2;
@@ -967,20 +968,218 @@ export class Room {
         drawWall(min, center, rotateZ(-90), height, wallLength);
         drawWall(max, center, rotateZ(90), height, wallLength);
     }
-    renderCrawlspace(renderer) {
-        const center = (this.size - 1) / 2;
+    renderOutsideWalls(renderer) {
+        const gl = renderer.gl;
 
-        // A dark surface beneath the broken floor.
-        let modelMatrix = translate(center, -1.2, center);
-        modelMatrix = mult(
-            modelMatrix,
-            scale(this.size + 0.2, 1, this.size + 0.2)
+        const top = 0;
+        const bottom = -20;
+        const height = top - bottom;
+        const centerY = (top + bottom) / 2;
+
+        // Small offset keeps the exterior from overlapping
+        // the interior walls and floor edges.
+        const outwardOffset = 0;
+        const center = (this.size - 1) / 2;
+        const min = -0.5 - outwardOffset;
+        const max = this.size - 0.5 + outwardOffset;
+        const wallLength = max - min;
+        const textureSize = 4;
+
+        gl.disable(gl.CULL_FACE);
+
+        const drawWall = (x, z, angle) => {
+            let modelMatrix = translate(x, centerY, z);
+
+            modelMatrix = mult(modelMatrix, rotateY(angle));
+            modelMatrix = mult(modelMatrix, rotateX(90));
+
+            modelMatrix = mult(
+                modelMatrix,
+                scale(wallLength, 1, height)
+            );
+
+            renderer.drawSquare(
+                modelMatrix,
+                vec4(1, 1, 1, 1),
+                true,
+                8,
+                0,
+                false,
+                vec4(1, 1, 1, 1),
+                renderer.textures.bricks,
+                vec2(
+                    wallLength / textureSize,
+                    height / textureSize
+                )
+            );
+        };
+
+        //drawWall(center, min, 0);
+        drawWall(center, max, 180);
+        //drawWall(min, center, 90);
+        drawWall(max, center, -90);
+
+        gl.enable(gl.CULL_FACE);
+    }
+    drawBaseboards(renderer) {
+        const min = -0.5;
+        const max = this.size - 0.5;
+
+        const frontHeight = 0.2;
+        const bevelHeight = 0.1;
+        const depth = 0.02;
+
+        const pillarWidth = 0.02;
+        const pillarHeight = 20; // Same height as the walls.
+
+        const textureSize = 1;
+        const color = vec4(1, 1, 1, 1);
+        const texture = renderer.textures.trim;
+
+        // Draw a stretched square.
+        const drawRectangle = (parent, position, rotation, width, height) => {
+            let modelMatrix = mult(
+                parent,
+                translate(position[0], position[1], position[2])
+            );
+
+            modelMatrix = mult(modelMatrix, rotation);
+            modelMatrix = mult(modelMatrix, scale(width, 1, height));
+
+            renderer.drawSquare(
+                modelMatrix,
+                color,
+                true,
+                24,
+                0.12,
+                false,
+                color,
+                texture,
+                vec2(width / textureSize, height / textureSize)
+            );
+        };
+
+        // Draw a right triangle to fill a beveled end.
+        const drawTriangle = (parent, position, rotation, width, height) => {
+            let modelMatrix = mult(
+                parent,
+                translate(position[0], position[1], position[2])
+            );
+
+            modelMatrix = mult(modelMatrix, rotation);
+            modelMatrix = mult(modelMatrix, scale(width, 1, height));
+
+            renderer.drawRightTriangle(
+                modelMatrix,
+                color,
+                true,
+                24,
+                0.12,
+                texture,
+                vec2(width / textureSize, height / textureSize)
+            );
+        };
+
+        // Both baseboards start at the edge of the corner pillar.
+        const start = min + pillarWidth;
+        const length = max - start;
+        const center = (start + max) / 2;
+
+        const bevelLength = Math.hypot(depth, bevelHeight);
+        const bevelAngle = Math.atan2(bevelHeight, depth) * 180 / Math.PI;
+
+        const drawBaseboard = (position, angle) => {
+            const parent = mult(
+                translate(position[0], position[1], position[2]),
+                rotateY(angle)
+            );
+
+            // Front facing into the room.
+            drawRectangle(
+                parent,
+                vec3(0, frontHeight / 2, depth),
+                rotateX(90),
+                length,
+                frontHeight
+            );
+
+            // Beveled top, rising toward the wall.
+            drawRectangle(
+                parent,
+                vec3(0, frontHeight + bevelHeight / 2, depth / 2),
+                rotateX(bevelAngle),
+                length,
+                bevelLength
+            );
+
+            // Bottom, visible through missing floorboards.
+            drawRectangle(
+                parent,
+                vec3(0, 0, depth / 2),
+                rotateX(180),
+                length,
+                depth
+            );
+
+            // Rectangular portion of each end.
+            drawRectangle(
+                parent,
+                vec3(length / 2, frontHeight / 2, depth / 2),
+                rotateZ(-90),
+                frontHeight,
+                depth
+            );
+
+            drawRectangle(
+                parent,
+                vec3(-length / 2, frontHeight / 2, depth / 2),
+                rotateZ(90),
+                frontHeight,
+                depth
+            );
+
+            // Triangular portion of each end.
+            drawTriangle(
+                parent,
+                vec3(length / 2, frontHeight + bevelHeight / 2, depth / 2),
+                mult(rotateZ(90), rotateX(180)),
+                bevelHeight,
+                depth
+            );
+
+            drawTriangle(
+                parent,
+                vec3(-length / 2, frontHeight + bevelHeight / 2, depth / 2),
+                mult(rotateY(-90), rotateX(90)),
+                depth,
+                bevelHeight
+            );
+
+            // No face against the wall.
+        };
+
+        // Baseboards on only the -Z and -X walls.
+        drawBaseboard(vec3(center, 0, min), 0);
+        drawBaseboard(vec3(min, 0, center), 90);
+
+        // Corner pillar: only the two room-facing sides, top, and bottom.
+        const pillarCenter = min + pillarWidth / 2;
+        const parent = mat4();
+
+        drawRectangle(
+            parent,
+            vec3(pillarCenter, pillarHeight / 2, min + pillarWidth),
+            mult(rotateX(90), rotateY(90)),
+            pillarHeight,
+            pillarWidth
         );
 
-        renderer.drawSquare(
-            modelMatrix,
-            vec4(0.09, 0.07, 0.05, 1),
-            false
+        drawRectangle(
+            parent,
+            vec3(min + pillarWidth, pillarHeight / 2, pillarCenter),
+            rotateZ(-90),
+            pillarHeight,
+            pillarWidth
         );
     }
 }

@@ -3,8 +3,8 @@
 export const cylinder_vertices = [];
 export const cylinder_normals = [];
 
-const segments = 32;     // Divisions around the cylinder
-const heightSteps = 5;   // Divisions vertically for per-vertex lighting
+const segments = 64;     // Divisions around the cylinder
+const heightSteps = 30;   // Divisions vertically for per-vertex lighting
 const radius = 0.5;
 const height = 1;
 

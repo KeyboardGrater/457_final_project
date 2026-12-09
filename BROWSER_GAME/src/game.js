@@ -2,7 +2,7 @@
 
 //game is like a middleman for all of the src files. It will call update
 import {Player} from "./entities/player.js";
-import {ConeLight, PointLight} from "./entities/light.js";
+import {PointLight} from "./entities/light.js";
 import {Room} from "./room.js";
 
 //game class contains an instance the renderer, camera, and input classes.
@@ -12,17 +12,49 @@ export class Game {
         this.renderer = renderer;
         this.camera = camera;
         this.input = input;
-        this.ambient = 1;
+        this.ambient = 0;
 
         this.player = new Player(); //create new player
 
         this.room = new Room(this.player);
 
-        //Array containing lighting objects from "/entities/light.js"
-        this.Lights = [
-            new ConeLight(vec3(0,10,0),vec3(1,1,1),0.7),
-            new PointLight(vec3(0,10,0),vec3(1,1,1),1),
-        ];
+        //BEGIN LIGHTS
+        const haloRadius = 0;
+        const lightHeights = [1.3, 2.5, 0.6];
+        const lightRange = 2.5;
+        const lightColor = vec3(1.0, 0.95, 0.88);
+        const intensities = [1, 1, 1];
+
+        //first light is toward the camera
+        const startAngle = Math.atan2(
+            camera.offset[2],
+            camera.offset[0]
+        );
+
+        this.Lights = [];
+
+        //three lights spaced 120 degrees apart
+        for (let i = 0; i < 3; i++) {
+            const angle = startAngle + i * 2 * Math.PI / 3;
+
+            const offset = vec3(
+                Math.cos(angle) * haloRadius,
+                lightHeights[i],
+                Math.sin(angle) * haloRadius
+            );
+
+            const light = new PointLight(
+                vec3(0, 0, 0),
+                lightColor,
+                intensities[i],
+                offset,
+                lightRange
+            );
+
+            light.follow(this.player);
+            this.Lights.push(light);
+        }
+        //END LIGHTS
     }
 
     // update our world before sending our objects through the graphics pipeline.
@@ -31,7 +63,9 @@ export class Game {
         this.player.update(this.input, deltaTime);
 
         //update main cone light position to stay above and follow player.
-        this.Lights[0].follow(this.player);
+        for (const light of this.Lights) {
+            light.follow(this.player);
+        }
 
         //find aspect of window after resize
         const aspect = this.renderer.resizeCanvasToDisplaySize();
@@ -50,7 +84,10 @@ export class Game {
         this.renderer.setLightUniforms(this.Lights, this.camera, this.ambient);
 
         //render scene
+        this.renderer.gl.uniform1f(this.renderer.ambientLoc, 0.25);
         this.player.render(this.renderer);
+
+        this.renderer.gl.uniform1f(this.renderer.ambientLoc, this.ambient);
         this.room.render(this.renderer);
     }
 }

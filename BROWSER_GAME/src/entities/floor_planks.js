@@ -22,7 +22,7 @@ export class Floor_Planks {
     //render this entity.
     render(renderer, exposedX=false, exposedZ=false) {
         const modelMatrix = this.buildModelMatrix();
-        const depth = 0.14;
+        const depth = 0.1;
 
         // Horizontal top surface.
         const textureSize = 1;
