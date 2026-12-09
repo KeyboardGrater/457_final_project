@@ -4,36 +4,8 @@ import {Floor_Planks} from "./entities/floor_planks.js";
 import {FuseBox} from "./entities/fuse_box.js";
 import {Floor_Edge} from "./entities/floor_edge.js";
 
-const STATUS_OF_TILE = Object.freeze({
-    entrance: "entrance",
-    exit: "exit",
-    fuseBox: "fuse box",
-    key: "key",
-    pathway: "pathway",
-    hole: "hole",
-    furniture: "furniture",
-    unused: "unused",
-});
-
-const EMPTY_TILE_STATUSES = new Set([
-    STATUS_OF_TILE.unused,
-    STATUS_OF_TILE.hole
-]);
-
-const FLOOR_TILE_STATUSES = new Set([
-    STATUS_OF_TILE.pathway,
-    STATUS_OF_TILE.entrance,
-    STATUS_OF_TILE.exit,
-    STATUS_OF_TILE.fuseBox,
-    STATUS_OF_TILE.key
-]);
-
-const OBJECT_TILE_STATUSES = new Set([
-    STATUS_OF_TILE.entrance,
-    STATUS_OF_TILE.exit,
-    STATUS_OF_TILE.fuseBox,
-    STATUS_OF_TILE.key
-]);
+import { STATUS_OF_TILE, EMPTY_TILE_STATUSES, 
+         FLOOR_TILE_STATUSES, OBJECT_TILE_STATUSES } from "./types_and_constants/room_data_types.js";
 
 export class Room {
     constructor(player, entrance={x:7, z:0}) {
@@ -43,6 +15,7 @@ export class Room {
             Array(size).fill(STATUS_OF_TILE.unused)
         );
         this.player = player;
+        this.player.objectGrid = this.objectGrid;
 
 
         this.fuseBoxes = [];
