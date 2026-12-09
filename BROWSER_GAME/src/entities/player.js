@@ -103,7 +103,7 @@ export class Player {
         let bodyMatrix = mult(playerMatrix, translate(0, 0.75, 0));
         bodyMatrix = mult(bodyMatrix, scale(0.8, 1.5, 0.8));
         renderer.drawCylinder(
-            bodyMatrix, vec4(0.83, 0.58, 0.08, 1), true, 16, 0.1
+            bodyMatrix, vec4(0.83, 0.58, 0.08, 1), false, 16, 0.1
         );
 
         // Rounded shoulders: y = 1.5 to 1.8
@@ -111,14 +111,14 @@ export class Player {
         let shoulderMatrix = mult(playerMatrix, translate(0, 1.5, 0));
         shoulderMatrix = mult(shoulderMatrix, scale(0.8, 0.64, 0.8));
         renderer.drawSphere(
-            shoulderMatrix, vec4(0.83, 0.58, 0.08, 1), true, 16, 0.1, "top"
+            shoulderMatrix, vec4(0.83, 0.58, 0.08, 1), false, 16, 0.1, "top"
         );
 
         // Head: y = 1.8 to 2.2
         let headMatrix = mult(playerMatrix, translate(0, 2.0, 0));
         headMatrix = mult(headMatrix, scale(0.4, 0.4, 0.4));
         renderer.drawSphere(
-            headMatrix, vec4(0.76, 0.55, 0.38, 1), true, 16, 0.2, "full"
+            headMatrix, vec4(0.76, 0.55, 0.38, 1), false, 16, 0.2, "full"
         );
     }
 }

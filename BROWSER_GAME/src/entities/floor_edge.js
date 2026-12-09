@@ -6,7 +6,7 @@ export class Floor_Edge {
         // position xyz, normal xyz, texture coordinates uv.
         this.vertices = [];
 
-        const thickness = 0.16; // Match Floor_Planks.
+        const thickness = 0.1; // Match Floor_Planks.
         const teeth = 6;
 
         // Center of the floor tile's exposed edge.

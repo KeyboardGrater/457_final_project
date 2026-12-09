@@ -32,72 +32,88 @@
 
         in vec4 aPosition;
         in vec3 aNormal;
+        in vec2 aTexCoord;
 
         uniform mat4 uModel;
         uniform mat4 uViewProjection;
+        uniform mat3 uNormalMatrix;
 
-        //for textureMapping
-        in vec2 aTexCoord;
-        out vec2 vTexCoord;
-        out vec3 vHighlight;
         uniform vec2 uUVScale;
         uniform vec2 uUVOffset;
 
-        //for coloring and lighting
-        uniform mat3 uNormalMatrix;
         uniform vec4 uColor;
-        uniform vec3 uLightPosition;
-        uniform vec3 uLightColor;
-        uniform float uAmbient;
         uniform bool uUseLighting;
-        uniform vec3 uLightDirection;
-        uniform float uInnerCutoff;
-        uniform float uOuterCutoff;
+        uniform float uAmbient;
 
-        //for 
+        const int LIGHT_COUNT = 3;
+        uniform vec3 uLightPositions[LIGHT_COUNT];
+        uniform vec3 uLightColors[LIGHT_COUNT];
+        uniform float uLightRanges[LIGHT_COUNT];
+
         uniform vec3 uViewDirection;
         uniform float uShininess;
         uniform float uSpecularStrength;
 
         out vec4 vColor;
+        out vec2 vTexCoord;
+        out vec3 vHighlight;
 
         void main()
         {
             vTexCoord = aTexCoord * uUVScale + uUVOffset;
             vHighlight = vec3(0.0);
-            vec4 worldPosition = uModel * aPosition;
 
+            vec4 worldPosition = uModel * aPosition;
             gl_Position = uViewProjection * worldPosition;
 
             if (uUseLighting) {
                 vec3 N = normalize(uNormalMatrix * aNormal);
-                vec3 L = normalize(uLightPosition - worldPosition.xyz);
 
-                // Direction from this vertex toward the camera.
+                // Same view direction at every vertex for the orthographic camera.
                 vec3 V = normalize(uViewDirection);
 
-                // Halfway direction between the light and camera.
-                vec3 H = normalize(L + V);
+                vec3 lighting = vec3(uAmbient);
+                vec3 highlight = vec3(0.0);
 
-                float diffuse = max(dot(N, L), 0.0);
+                // Calculate all three point lights per vertex.
+                for (int i = 0; i < LIGHT_COUNT; i++) {
+                    vec3 toLight = uLightPositions[i] - worldPosition.xyz;
+                    float distanceToLight = length(toLight);
+                    vec3 L = toLight / max(distanceToLight, 0.0001);
 
-                // Only show highlights on surfaces facing the light.
-                float specular = 0.0;
-                if (diffuse > 0.0) {
-                    specular = pow(max(dot(N, H), 0.0), uShininess);
+                    // Halfway direction between the light and camera.
+                    vec3 halfway = L + V;
+                    vec3 H = halfway / max(length(halfway), 0.0001);
+
+                    float diffuse = max(dot(N, L), 0.0);
+
+                    // Only show highlights on surfaces facing this light.
+                    float specular = 0.0;
+                    if (diffuse > 0.0) {
+                        specular = pow(
+                            max(dot(N, H), 0.0),
+                            uShininess
+                        );
+                    }
+
+                    // Smoothly fade to zero at this light's maximum range.
+                    float rangeFade = 1.0 - smoothstep(
+                        uLightRanges[i] * 0.5,
+                        uLightRanges[i],
+                        distanceToLight
+                    );
+
+                    float attenuation = rangeFade / (
+                        1.0
+                        + 0.18 * distanceToLight
+                        + 0.12 * distanceToLight * distanceToLight
+                    );
+
+                    vec3 lightColor = uLightColors[i] * attenuation;
+
+                    lighting += diffuse * lightColor;
+                    highlight += specular * uSpecularStrength * lightColor;
                 }
-
-                float alignment = dot(-L, normalize(uLightDirection));
-                float spotlight = smoothstep(
-                    uOuterCutoff,
-                    uInnerCutoff,
-                    alignment
-                );
-
-                vec3 lighting = vec3(uAmbient)
-                    + spotlight * diffuse * uLightColor;
-
-                vec3 highlight = spotlight * specular * uSpecularStrength * uLightColor;
 
                 vColor = vec4(uColor.rgb * lighting, uColor.a);
                 vHighlight = highlight;
@@ -106,6 +122,7 @@
             }
         }
     </script>
+
     <script id="fragment-shader" type="x-shader/x-fragment">
         #version 300 es
         precision mediump float;

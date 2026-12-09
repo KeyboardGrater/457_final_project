@@ -1,31 +1,12 @@
 "use strict";
 
-export class ConeLight {
-    constructor(position, color, intensity) {
-        this.position = position;
-        this.color = color;
-        this.intensity = intensity;
-
-        this.direction = vec3(0, -1, 0);
-        this.innerAngle = 10; // Full brightness within this angle
-        this.outerAngle = 20; // Fade to zero at this angle
-
-        this.lightOffset = vec3(0,5,0);
-    }
-
-    follow(object){
-        this.position = add(object.position, this.lightOffset);
-        this.direction = normalize(subtract(object.position, this.position));
-    }
-}
-
 export class PointLight {
-    constructor(position, color, intensity) {
+    constructor(position, color, intensity, lightOffset=vec3(0, 3, 0), range=6) {
         this.position = position;
         this.color = color;
         this.intensity = intensity;
-
-        this.lightOffset = vec3(0, 3, 0);
+        this.lightOffset = lightOffset;
+        this.range = range;
     }
 
     follow(object) {
