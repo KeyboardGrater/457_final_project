@@ -73,7 +73,6 @@ export class Renderer {
             brass: this.loadTexture("textures/brass.jpg"),
 
             player_upper_body: this.loadTexture("textures/player_upper_body.jpg"),
-            player_beanie: this.loadTexture("textures/player_beanie.jpg"),
             player_beanie_fuzz: this.loadTexture("textures/player_beanie_fuzz.jpg"),
             player_beanie_blue: this.loadTexture("textures/player_beanie_blue.jpg"),
             player_beanie_brown: this.loadTexture("textures/player_beanie_brown.jpg"),
