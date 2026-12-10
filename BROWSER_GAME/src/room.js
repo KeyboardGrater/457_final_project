@@ -41,6 +41,8 @@ export class Room {
 
         this.generateRoom();
         this.generateFloorEdges();
+
+        this.printObjectGridInfo();
     }
 
     nextRoom() {
@@ -73,7 +75,7 @@ export class Room {
         this.fillHoles();
         this.connectIsolatedPlanks();
 
-        console.table(this.objectGrid);
+        // console.table(this.objectGrid);    
     }
     generateEntrance() {
         const x = this.entrance.x;
@@ -111,7 +113,7 @@ export class Room {
 
         const wallNames = ["back", "front", "left", "right"];
 
-        this.entranceDoor = new Enterance(x,z,wallNames[this.entranceWall]);
+        this.entranceDoor = new Entrance(x,z,wallNames[this.entranceWall]);
     }
     generateExit() {
         const walls = [0, 1, 2, 3];
@@ -1199,5 +1201,16 @@ export class Room {
             pillarHeight,
             pillarWidth
         );
+    }
+
+    // Reason: For both debugging, and for getting info when doing the presentation
+    printObjectGridInfo() {
+        // Print out the generic table display each cells value
+        console.table(this.objectGrid);
+
+        // Print out the important item's locations
+        console.log(`Entrance: (x: ${this.entrance.x}, y: ${this.entrance.z})`);
+        console.log(`Key: (x: ${this.key.x}, y: ${this.key.z})`);
+        console.log(`Exit: (x: ${this.exit.x}, y: ${this.exit.z})`)
     }
 }
