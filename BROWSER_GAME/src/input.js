@@ -6,7 +6,8 @@ export function setupInput(canvas) {
         wPressed: false,
         aPressed: false,
         sPressed: false,
-        dPressed: false
+        dPressed: false,
+        interactPressed: false
     };
 
     //WASD inputs
@@ -15,6 +16,7 @@ export function setupInput(canvas) {
         if ((event.key === "a" || event.key === "ArrowLeft") && !event.repeat) input.aPressed = true;
         if ((event.key === "s" || event.key === "ArrowDown") && !event.repeat) input.sPressed = true;
         if ((event.key === "d" || event.key === "ArrowRight") && !event.repeat) input.dPressed = true;
+        if (event.code === "Space" || event.key === "e") input.interactPressed = true;
     });
 
     return input;

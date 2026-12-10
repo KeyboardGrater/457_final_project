@@ -1,11 +1,13 @@
 "use strict";
 
 import {Floor_Planks} from "./entities/floor_planks.js";
-import {FuseBox} from "./entities/fuse_box.js";
 import {Floor_Edge} from "./entities/floor_edge.js";
+import {FuseBox} from "./entities/fuse_box.js";
+import {Key} from "./entities/key.js";
+import {Entrance} from "./entities/entrance.js";
+import {Exit} from "./entities/exit.js";
+import { STATUS_OF_TILE,EMPTY_TILE_STATUSES,FLOOR_TILE_STATUSES, OBJECT_TILE_STATUSES } from "./types_and_constants/room_data_types.js";
 
-import { STATUS_OF_TILE, EMPTY_TILE_STATUSES, 
-         FLOOR_TILE_STATUSES, OBJECT_TILE_STATUSES } from "./types_and_constants/room_data_types.js";
 
 export class Room {
     constructor(player, entrance={x:7, z:0}) {
@@ -19,6 +21,8 @@ export class Room {
 
         //ROOM OBJECTS
         this.player = player;
+        this.player.hasKey = false;
+        this.player.objectGrid = this.objectGrid;
 
         this.fuseBoxes = [];
         this.entrance = {x: entrance.x, z: entrance.z};
@@ -39,6 +43,23 @@ export class Room {
         this.generateFloorEdges();
     }
 
+    nextRoom() {
+        // Use this room's exit as the next room's entrance.
+        const entrance = {
+            x: this.exit.x,
+            z: this.exit.z
+        };
+
+        this.player.collisionTracker = {
+            colliding: false,
+            count: 0,
+            lastCollision: null
+        };
+
+        // The constructor resets the key, fuse boxes, and enemies.
+        // It also places the player at the new entrance.
+        return new Room(this.player, entrance);
+    }
     //PROCEDURAL GENERATION
     generateRoom(){            
         this.generateEntrance();
@@ -68,7 +89,7 @@ export class Room {
         }
         else if (z === last) {
             this.entranceWall = 1;
-            frontZ = last - 1;
+            frontZ = last - 1
         }
         else if (x === 0) {
             this.entranceWall = 2;
@@ -87,6 +108,10 @@ export class Room {
 
         this.objectGrid[x][z] = STATUS_OF_TILE.entrance;
         this.objectGrid[frontX][frontZ] = STATUS_OF_TILE.pathway;
+
+        const wallNames = ["back", "front", "left", "right"];
+
+        this.entranceDoor = new Enterance(x,z,wallNames[this.entranceWall]);
     }
     generateExit() {
         const walls = [0, 1, 2, 3];
@@ -134,6 +159,10 @@ export class Room {
 
         this.objectGrid[x][z] = STATUS_OF_TILE.exit;
         this.objectGrid[frontX][frontZ] = STATUS_OF_TILE.pathway;
+
+        const wallNames = ["back", "front", "left", "right"];
+
+        this.exitDoor = new Exit(x,z,wallNames[this.exitWall]);
     }
     generateFuseBoxes() {
         this.fuseBoxes = [];
@@ -153,7 +182,7 @@ export class Room {
                 Math.random() * (end - start + 1)
             );
 
-            let x, z, frontX, frontZ, rotation;
+            let x, z, frontX, frontZ;
 
             switch (wall) {
                 case 0: // Back
@@ -161,7 +190,6 @@ export class Room {
                     z = 0;
                     frontX = x;
                     frontZ = 1;
-                    rotation = 0;
                     break;
 
                 case 1: // Front
@@ -169,7 +197,6 @@ export class Room {
                     z = last;
                     frontX = x;
                     frontZ = last - 1;
-                    rotation = 180;
                     break;
 
                 case 2: // Left
@@ -177,7 +204,6 @@ export class Room {
                     z = along;
                     frontX = 1;
                     frontZ = z;
-                    rotation = 90;
                     break;
 
                 case 3: // Right
@@ -185,11 +211,11 @@ export class Room {
                     z = along;
                     frontX = last - 1;
                     frontZ = z;
-                    rotation = -90;
                     break;
             }
 
-            this.fuseBoxes.push(new FuseBox(x, z, rotation));
+            const wallNames = ["back", "front", "left", "right"];
+            this.fuseBoxes.push(new FuseBox(x, z, wallNames[wall]));
 
             this.objectGrid[x][z] = STATUS_OF_TILE.fuseBox;
             this.objectGrid[frontX][frontZ] = STATUS_OF_TILE.pathway;
@@ -216,11 +242,13 @@ export class Room {
 
         if (available.length === 0) {
             this.key = null;
+            this.keyEntity = null;
             return;
         }
 
         const index = Math.floor(Math.random() * available.length);
         this.key = available[index];
+        this.keyEntity = new Key(this.key.x, this.key.z);
 
         this.objectGrid[this.key.x][this.key.z] = STATUS_OF_TILE.key;
     }
@@ -879,6 +907,17 @@ export class Room {
         }
         this.renderFloorPlanks(renderer);
 
+        
+        if (this.player.hasKey) {
+            this.keyEntity.renderOnWaist(
+                renderer,
+                this.player.buildModelMatrix()
+            );
+        } else {
+            this.keyEntity.render(renderer);
+        }
+    
+
         if (this.floorEdgeMesh) {
             renderer.drawFloorEdgeMesh(this.floorEdgeMesh);
         }
@@ -886,6 +925,11 @@ export class Room {
         this.renderWalls(renderer);
         this.renderOutsideWalls(renderer);
         this.drawBaseboards(renderer);
+        for (const fuseBox of this.fuseBoxes) {
+            fuseBox.render(renderer);
+        }
+        this.entranceDoor.render(renderer);
+        this.exitDoor.render(renderer);
     }
     renderFloorPlanks(renderer) {
         const hasFloor = (x, z) => {
@@ -907,7 +951,7 @@ export class Room {
     }
     renderWalls(renderer) {
         const top = 20;
-        const bottom = -5; // Same height as the crawlspace floor.
+        const bottom = -4;
         const height = top - bottom;
         const centerY = (top + bottom) / 2;
         const center = (this.size - 1) / 2;
@@ -946,7 +990,7 @@ export class Room {
         const gl = renderer.gl;
 
         const top = 0;
-        const bottom = -20;
+        const bottom = -6;
         const height = top - bottom;
         const centerY = (top + bottom) / 2;
 
