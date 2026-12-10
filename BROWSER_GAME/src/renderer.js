@@ -4,6 +4,7 @@ import {cube_vertices,cube_outline, cube_normals} from "../models/cube_model.js"
 import {square_vertices, square_outline, square_texCoords} from "../models/square_model.js";
 import {cylinder_vertices, cylinder_normals} from "../models/cylinder_model.js";
 import {sphere_vertices} from "../models/sphere_model.js";
+import {right_triangle_vertices, right_triangle_texCoords} from "../models/right_triangle_model.js";
 
 
 export class Renderer {
@@ -19,6 +20,8 @@ export class Renderer {
         this.square_texCoord_buffer = this.createModelBuffer(square_texCoords);
         this.cylinder_buffer = this.createModelBuffer(cylinder_vertices.concat(cylinder_normals));
         this.sphere_buffer = this.createModelBuffer(sphere_vertices);
+        this.rightTriangleBuffer = this.createModelBuffer(right_triangle_vertices);
+        this.rightTriangleTexCoordBuffer = this.createModelBuffer(right_triangle_texCoords);
 
         //initialize shader variables
         this.viewProjectionLoc = gl.getUniformLocation(this.program, "uViewProjection");
@@ -30,18 +33,18 @@ export class Renderer {
         //BEGIN SHADER VARIABLES FOR LIGHTING
         this.normalLoc = gl.getAttribLocation(this.program, "aNormal");
         this.normalMatrixLoc = gl.getUniformLocation(this.program, "uNormalMatrix");
-        this.lightPositionLoc = gl.getUniformLocation(this.program, "uLightPosition");
-        this.lightColorLoc = gl.getUniformLocation(this.program, "uLightColor");
+        this.lightPositionsLoc = gl.getUniformLocation(this.program, "uLightPositions[0]");
+        this.lightColorsLoc = gl.getUniformLocation(this.program, "uLightColors[0]");
+        this.lightRangesLoc = gl.getUniformLocation(this.program, "uLightRanges[0]");
         this.ambientLoc = gl.getUniformLocation(this.program, "uAmbient");
         this.useLightingLoc = gl.getUniformLocation(this.program, "uUseLighting");
-        //conelighting
-        this.lightDirectionLoc = gl.getUniformLocation(this.program, "uLightDirection");
-        this.innerCutoffLoc = gl.getUniformLocation(this.program, "uInnerCutoff");
-        this.outerCutoffLoc = gl.getUniformLocation(this.program, "uOuterCutoff");
-        //phong bling shading
         this.viewDirectionLoc = gl.getUniformLocation(this.program, "uViewDirection");
         this.shininessLoc = gl.getUniformLocation(this.program, "uShininess");
         this.specularStrengthLoc = gl.getUniformLocation(this.program, "uSpecularStrength");
+
+        this.lightPositions = new Float32Array(9);
+        this.lightColors = new Float32Array(9);
+        this.lightRanges = new Float32Array(3);
         //END LIGHTING
 
         //TEXTURE MAPPING UNIFORMS
@@ -55,7 +58,9 @@ export class Renderer {
         // Images loaded once and shared by any objects that need them.
         this.textures = {
             wood: this.loadTexture("textures/wood.jpg"),
-            wall: this.loadTexture("textures/wall.jpg")
+            wall: this.loadTexture("textures/wall.jpg"),
+            bricks: this.loadTexture("textures/bricks.jpg"),
+            trim: this.loadTexture("textures/trim.jpg")
         };
         //END TEXTURE MAPPING
 
@@ -118,7 +123,6 @@ export class Renderer {
             gl.drawArrays(gl.LINE_LOOP, cube_vertices.length, cube_outline.length);
         }
     }
-
     drawSquare(modelMatrix,color,lighting=true,shininess=40,specularStrength=0.3,outline=false,outlineColor=vec4(1,1,1,1),texture=null,uvScale=vec2(1,1),uvOffset=vec2(0,0)) {
         const gl = this.gl;
 
@@ -188,7 +192,6 @@ export class Renderer {
             );
         }
     }
-
     drawCylinder(modelMatrix, color, lighting=true, shininess=32, specularStrength=0.5) {
         const gl = this.gl;
 
@@ -214,7 +217,6 @@ export class Renderer {
 
         gl.drawArrays(gl.TRIANGLES, 0, cylinder_vertices.length);
     }
-
     drawSphere(modelMatrix, color, lighting=true, shininess=32, specularStrength=0.5, section="full") {
         const gl = this.gl;
 
@@ -246,7 +248,7 @@ export class Renderer {
                 break;
         }
     }
-        createFloorEdgeMesh(edges) {
+    createFloorEdgeMesh(edges) {
         const gl = this.gl;
 
         let total = 0;
@@ -271,7 +273,6 @@ export class Renderer {
             count: data.length / 8
         };
     }
-
     drawFloorEdgeMesh(mesh) {
         if (mesh.count === 0) return;
 
@@ -326,21 +327,86 @@ export class Renderer {
         gl.disableVertexAttribArray(this.texCoordLoc);
         gl.vertexAttrib2f(this.texCoordLoc, 0, 0);
     }
+    drawRightTriangle(modelMatrix, color, lighting=true, shininess=32, specularStrength=0.5, texture=null, uvScale=vec2(1,1), uvOffset=vec2(0,0)) {
+        const gl = this.gl;
+
+        gl.uniform2fv(this.uvScaleLoc, flatten(uvScale));
+        gl.uniform2fv(this.uvOffsetLoc, flatten(uvOffset));
+        gl.uniform1f(this.shininessLoc, shininess);
+        gl.uniform1f(this.specularStrengthLoc, specularStrength);
+
+        // Position buffer.
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.rightTriangleBuffer);
+        gl.vertexAttribPointer(this.positionLoc, 3, gl.FLOAT, false, 0, 0);
+        gl.enableVertexAttribArray(this.positionLoc);
+
+        // Texture and UV buffer.
+        gl.uniform1i(this.useTextureLoc, texture !== null ? 1 : 0);
+
+        if (texture !== null) {
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+
+            gl.bindBuffer(gl.ARRAY_BUFFER, this.rightTriangleTexCoordBuffer);
+            gl.vertexAttribPointer(this.texCoordLoc, 2, gl.FLOAT, false, 0, 0);
+            gl.enableVertexAttribArray(this.texCoordLoc);
+        } else {
+            gl.disableVertexAttribArray(this.texCoordLoc);
+            gl.vertexAttrib2f(this.texCoordLoc, 0, 0);
+        }
+
+        gl.uniformMatrix4fv(
+            this.modelLoc,
+            false,
+            flatten(modelMatrix)
+        );
+
+        // Lighting.
+        gl.disableVertexAttribArray(this.normalLoc);
+        gl.vertexAttrib3f(this.normalLoc, 0, 1, 0);
+
+        gl.uniformMatrix3fv(
+            this.normalMatrixLoc,
+            false,
+            flatten(normalMatrix(modelMatrix))
+        );
+
+        gl.uniform4fv(this.colorLoc, flatten(color));
+        gl.uniform1i(this.useLightingLoc, lighting ? 1 : 0);
+
+        // Filled triangle.
+        gl.drawArrays(gl.TRIANGLES, 0, right_triangle_vertices.length);
+
+        // Reset texture state.
+        gl.uniform1i(this.useTextureLoc, 0);
+        gl.disableVertexAttribArray(this.texCoordLoc);
+        gl.vertexAttrib2f(this.texCoordLoc, 0, 0);
+    }
     
     //helper functions
     setLightUniforms(Lights, camera, ambient) {
         const gl = this.gl;
 
         const viewDirection = normalize(subtract(camera.position, camera.target));
-        gl.uniform3fv(this.viewDirectionLoc, flatten(viewDirection));
+        gl.uniform3fv(this.viewDirectionLoc,flatten(viewDirection));
         gl.uniform1f(this.ambientLoc, ambient);
 
-        //hovering cone (main) light
-        gl.uniform3fv(this.lightPositionLoc, flatten(Lights[0].position));
-        gl.uniform3fv(this.lightColorLoc, new Float32Array(Lights[0].color.map(value => value * Lights[0].intensity)));
-        gl.uniform3fv(this.lightDirectionLoc, flatten(Lights[0].direction));
-        gl.uniform1f(this.innerCutoffLoc, Math.cos(Lights[0].innerAngle * Math.PI / 180));
-        gl.uniform1f(this.outerCutoffLoc, Math.cos(Lights[0].outerAngle * Math.PI / 180));
+        for (let i = 0; i < 3; i++) {
+            const light = Lights[i];
+
+            this.lightPositions.set(light.position, i * 3);
+
+            for (let component = 0; component < 3; component++) {
+                this.lightColors[i * 3 + component] =
+                    light.color[component] * light.intensity;
+            }
+
+            this.lightRanges[i] = light.range;
+        }
+
+        gl.uniform3fv(this.lightPositionsLoc,this.lightPositions);
+        gl.uniform3fv(this.lightColorsLoc,this.lightColors);
+        gl.uniform1fv(this.lightRangesLoc,this.lightRanges);
     }
 
     resizeCanvasToDisplaySize() {

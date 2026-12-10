@@ -2,7 +2,7 @@
 
 export const square_vertices = [];
 
-const depth = 4;
+const depth = 6;
 
 const a = vec3(-0.5, 0,  0.5);
 const b = vec3( 0.5, 0,  0.5);

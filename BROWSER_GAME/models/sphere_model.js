@@ -2,8 +2,8 @@
 
 export const sphere_vertices = [];
 
-const segments = 32;     // Divisions around the sphere
-const heightSteps = 16;  // Divisions from top to bottom
+const segments = 64;     // Divisions around the sphere
+const heightSteps = 30;  // Divisions from top to bottom
 const radius = 0.5;
 
 for (let i = 0; i < heightSteps; i++) {
