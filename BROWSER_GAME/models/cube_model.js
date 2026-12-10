@@ -32,6 +32,45 @@ divideFace(d, c, g, h, vec3(0, 1, 0), depth);
 // Bottom Face
 //divideFace(e, f, b, a, vec3(0, -1, 0), depth);
 
+
+export const cube_texCoords = cube_vertices.map((vertex, index) => {
+    const normal = cube_normals[index];
+
+    let u;
+    let v;
+
+    if (normal[2] === 1) {
+        // Front face: Q1, upper right.
+        u = vertex[0] + 0.5;
+        v = vertex[1] + 0.5;
+
+        return vec2(
+            0.5 + u * 0.5,
+            0.5 + v * 0.5
+        );
+    }
+
+    if (normal[0] === 1) {
+        // Right face: Q2, upper left.
+        u = 0.5 - vertex[2];
+        v = vertex[1] + 0.5;
+
+        return vec2(
+            u * 0.5,
+            0.5 + v * 0.5
+        );
+    }
+
+    // Top face: Q3, lower left.
+    u = vertex[0] + 0.5;
+    v = 0.5 - vertex[2];
+
+    return vec2(
+        u * 0.5,
+        v * 0.5
+    );
+});
+
 // Outer cube edges for LINE_LOOP.
 export const cube_outline = [
     a, b, f, g, c, b, f, e,
