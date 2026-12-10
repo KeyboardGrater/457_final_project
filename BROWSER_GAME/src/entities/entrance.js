@@ -1,6 +1,6 @@
 "use strict";
 
-export class Enterance {
+export class Entrance {
     constructor(x=0, z=0, wall="back") {
         this.position = vec3(x, 0, z);
         this.wall = wall;
